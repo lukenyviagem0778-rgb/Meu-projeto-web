@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String?
+  name         String?
+  avatarUrl    String?
+  role         UserRole       @default(USER)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  artistProfile ArtistProfile?
+  playlists     Playlist[]
+  playHistory   PlayHistory[]
+  notifications Notification[]
+  blogPosts     BlogPost[]    @relation("BlogPostAuthor")
+
+  followers Follow[] @relation("UserFollowers")
+  following Follow[] @relation("UserFollowing")
+}
+
+model ArtistProfile {
+  id           String   @id @default(cuid())
+  user         User     @relation(fields: [userId], references: [id])
+  userId       String   @unique
+  stageName    String
+  bio          String?
+  coverImage   String?
+  facebookUrl  String?
+  instagramUrl String?
+  youtubeUrl   String?
+  tiktokUrl    String?
+
+  tracks Track[]
+  videos Video[]
+}
+
+model Genre {
+  id   String @id @default(cuid())
+  name String
+  slug String @unique
+
+  tracks Track[]
+}
+
+model Track {
+  id             String         @id @default(cuid())
+  title          String
+  artist         ArtistProfile  @relation(fields: [artistId], references: [id])
+  artistId       String
+  album          String?
+  genre          Genre?         @relation(fields: [genreId], references: [id])
+  genreId        String?
+  durationSec    Int?
+  audioUrl       String
+  coverUrl       String?
+  playsCount     Int            @default(0)
+  publishedAt    DateTime?
+  classification String?        // null, "entra", "top", "best" - curadoria
+  createdAt      DateTime       @default(now())
+
+  playlistTracks PlaylistTrack[]
+  playHistory    PlayHistory[]
+}
+
+model Video {
+  id           String        @id @default(cuid())
+  title        String
+  artist       ArtistProfile @relation(fields: [artistId], references: [id])
+  artistId     String
+  category     String?
+  durationSec  Int?
+  videoUrl     String
+  thumbnailUrl String?
+  viewsCount   Int           @default(0)
+  publishedAt  DateTime?
+  createdAt    DateTime      @default(now())
+}
+
+model Playlist {
+  id        String   @id @default(cuid())
+  title     String
+  owner     User     @relation(fields: [ownerId], references: [id])
+  ownerId   String
+  isPublic  Boolean  @default(true)
+  coverUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tracks PlaylistTrack[]
+}
+
+model PlaylistTrack {
+  id         String   @id @default(cuid())
+  playlist   Playlist @relation(fields: [playlistId], references: [id])
+  playlistId String
+  track      Track    @relation(fields: [trackId], references: [id])
+  trackId    String
+  sortOrder  Int      @default(0)
+
+  @@unique([playlistId, trackId])
+}
+
+model PlayHistory {
+  id       String   @id @default(cuid())
+  user     User     @relation(fields: [userId], references: [id])
+  userId   String
+  track    Track    @relation(fields: [trackId], references: [id])
+  trackId  String
+  playedAt DateTime @default(now())
+}
+
+model BlogPost {
+  id            String         @id @default(cuid())
+  title         String
+  slug          String         @unique
+  excerpt       String?
+  content       String
+  coverImageUrl String?
+  status        BlogPostStatus @default(DRAFT)
+  author        User           @relation("BlogPostAuthor", fields: [authorId], references: [id])
+  authorId      String
+  publishedAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  categories BlogPostCategory[]
+}
+
+model BlogCategory {
+  id   String @id @default(cuid())
+  name String
+  slug String @unique
+
+  posts BlogPostCategory[]
+}
+
+model BlogPostCategory {
+  post       BlogPost     @relation(fields: [postId], references: [id])
+  postId     String
+  category   BlogCategory @relation(fields: [categoryId], references: [id])
+  categoryId String
+
+  @@id([postId, categoryId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  type      String
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  follower    User     @relation("UserFollowers", fields: [followerId], references: [id])
+  followerId  String
+  following   User     @relation("UserFollowing", fields: [followingId], references: [id])
+  followingId String
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+}
+
+enum UserRole {
+  USER
+  ARTIST
+  ADMIN
+}
+
+enum BlogPostStatus {
+  DRAFT
+  PUBLISHED
+}
+
